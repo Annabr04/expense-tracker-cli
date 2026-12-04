@@ -52,6 +52,39 @@ def _validate_month(month: str) -> str:
     return month
 
 
+def _month_bounds(month: str) -> tuple[str, str]:
+    """Return [start, end) ISO dates for a validated YYYY-MM month.
+
+    End is the first day of the next month (January 1 of the next year when
+    month is December), so the filter is a half-open range and does not
+    depend on a LIKE prefix.
+    """
+    year, mon = map(int, month.split("-"))
+    start = date(year, mon, 1)
+    if mon == 12:
+        end = date(year + 1, 1, 1)
+    else:
+        end = date(year, mon + 1, 1)
+    return start.isoformat(), end.isoformat()
+
+
+def _validate_category(category: str) -> str:
+    """Require a known category. Unknown names are rejected (no override flag).
+
+    Matching is case-insensitive after strip. Use "other" for spend that does
+    not fit a more specific bucket, so typos cannot silently invent categories.
+    """
+    normalized = category.lower().strip()
+    if normalized not in DEFAULT_CATEGORIES:
+        allowed = ", ".join(DEFAULT_CATEGORIES)
+        console.print(
+            f"[red]Unknown category {category!r}. "
+            f"Use one of: {allowed}.[/red]"
+        )
+        raise typer.Exit(1)
+    return normalized
+
+
 def _validate_limit(limit: int) -> int:
     # 0 is rejected: it would always print "No expenses found." and is not a
     # useful page size. Negatives are also rejected (SQLite treats LIMIT -1
@@ -65,7 +98,7 @@ def _validate_limit(limit: int) -> int:
 @app.command()
 def add(
     amount: str = typer.Argument(..., help="Expense amount, positive, at most 2 decimal places (e.g. 12.50)"),
-    category: str = typer.Option(..., "--category", "-c", help="Category (food, transport, etc.)"),
+    category: str = typer.Option(..., "--category", "-c", help="Category; must be one of the allowed list (see the categories command)"),
     description: Optional[str] = typer.Option(None, "--description", "-d", help="Optional note"),
     date_str: Optional[str] = typer.Option(None, "--date", help="Date YYYY-MM-DD (default: today)"),
 ):
@@ -76,7 +109,7 @@ def add(
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(1)
 
-    category = category.lower().strip()
+    category = _validate_category(category)
     expense_date = date_str or date.today().isoformat()
 
     # Basic date validation
@@ -162,20 +195,22 @@ def summary(
         month = _validate_month(month)
 
     with get_db() as conn:
+        start, end = _month_bounds(month)
         rows = conn.execute(
             """
             SELECT category, COUNT(*) as count, SUM(amount_cents) as total_cents
             FROM expenses
-            WHERE date LIKE ?
+            WHERE date >= ? AND date < ?
             GROUP BY category
             ORDER BY total_cents DESC
             """,
-            (f"{month}-%",),
+            (start, end),
         ).fetchall()
 
         grand_cents = conn.execute(
-            "SELECT COALESCE(SUM(amount_cents), 0) FROM expenses WHERE date LIKE ?",
-            (f"{month}-%",),
+            "SELECT COALESCE(SUM(amount_cents), 0) FROM expenses "
+            "WHERE date >= ? AND date < ?",
+            (start, end),
         ).fetchone()[0]
 
     if not rows:
@@ -220,8 +255,8 @@ def delete(
 
 @app.command()
 def categories():
-    """Show suggested categories."""
-    console.print("[bold]Suggested categories:[/bold]")
+    """Show the allowed categories for add."""
+    console.print("[bold]Allowed categories:[/bold]")
     for cat in DEFAULT_CATEGORIES:
         console.print(f"  • {cat}")
 
@@ -287,5 +322,10 @@ def export(
     console.print(f"[green]✓[/green] Exported {len(rows)} expenses to [bold]{filename}[/bold]")
 
 
-if __name__ == "__main__":
+def cli() -> None:
+    """Console-script entry point for the expense-tracker command."""
     app()
+
+
+if __name__ == "__main__":
+    cli()

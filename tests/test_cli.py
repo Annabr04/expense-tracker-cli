@@ -1,7 +1,6 @@
 import csv
 import hashlib
 import sqlite3
-from pathlib import Path
 
 from typer.testing import CliRunner
 
@@ -149,8 +148,46 @@ def test_export_empty_db(tmp_path):
 def test_categories():
     result = invoke("categories")
     assert result.exit_code == 0
+    assert "Allowed categories" in result.stdout
     assert "food" in result.stdout
     assert "transport" in result.stdout
+
+
+def test_add_accepts_known_categories_case_insensitive():
+    for raw in ("food", "FOOD", " Food ", "TRANSPORT"):
+        result = add("1.00", category=raw)
+        assert result.exit_code == 0, raw
+        assert "Added expense" in result.stdout
+
+    listed = invoke("list")
+    assert listed.exit_code == 0
+    assert "food" in listed.stdout
+    assert "transport" in listed.stdout
+
+
+def test_add_accepts_other_as_catch_all():
+    result = add("2.00", category="Other")
+    assert result.exit_code == 0
+    assert "other" in result.stdout
+
+
+def test_add_rejects_unknown_category():
+    result = add("3.00", category="travel")
+    assert result.exit_code == 1
+    assert "Unknown category" in result.stdout
+    assert "travel" in result.stdout
+    assert "food" in result.stdout
+    assert "other" in result.stdout
+
+    listed = invoke("list")
+    assert listed.exit_code == 0
+    assert "No expenses found." in listed.stdout
+
+
+def test_add_rejects_blank_category():
+    result = invoke("add", "3.00", "--category", "   ")
+    assert result.exit_code == 1
+    assert "Unknown category" in result.stdout
 
 
 # ---------------------------------------------------------------------------
@@ -249,6 +286,27 @@ def test_summary_month_validation():
     result = invoke("summary", "--month", "2026-10")
     assert result.exit_code == 0
     assert "$5.00" in result.stdout
+
+
+def test_summary_december_year_rollover():
+    """December must not include January of the next year (or late November)."""
+    add("10.00", "food", date="2026-12-31")
+    add("20.00", "food", date="2027-01-01")
+    add("5.00", "food", date="2026-11-30")
+
+    december = invoke("summary", "--month", "2026-12")
+    assert december.exit_code == 0
+    assert "2026-12" in december.stdout
+    assert "$10.00" in december.stdout
+    assert "$20.00" not in december.stdout
+    assert "$5.00" not in december.stdout
+
+    january = invoke("summary", "--month", "2027-01")
+    assert january.exit_code == 0
+    assert "2027-01" in january.stdout
+    assert "$20.00" in january.stdout
+    assert "$10.00" not in january.stdout
+    assert "$5.00" not in january.stdout
 
 
 # ---------------------------------------------------------------------------

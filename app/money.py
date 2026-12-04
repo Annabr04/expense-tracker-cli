@@ -4,7 +4,7 @@ Amounts are quantized to cents (two decimal places) and stored as integer cents
 so sums never pick up binary-float drift.
 """
 
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 CENTS = Decimal("0.01")
 CENTS_PER_UNIT = Decimal(100)

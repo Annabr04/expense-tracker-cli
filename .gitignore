@@ -8,3 +8,7 @@ venv/
 .env.*
 *.db
 .DS_Store
+PR_DRAFT.md
+*.egg-info/
+dist/
+build/

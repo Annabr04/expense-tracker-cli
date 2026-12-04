@@ -1,3 +1,5 @@
+# Prefer: pip install -e ".[dev]"
 typer==0.29.2
 rich==15.0.0
 pytest==9.2.0
+ruff==0.17.6
