@@ -251,6 +251,27 @@ def test_summary_month_validation():
     assert "$5.00" in result.stdout
 
 
+def test_summary_december_year_rollover():
+    """December must not include January of the next year (or late November)."""
+    add("10.00", "food", date="2026-12-31")
+    add("20.00", "food", date="2027-01-01")
+    add("5.00", "food", date="2026-11-30")
+
+    december = invoke("summary", "--month", "2026-12")
+    assert december.exit_code == 0
+    assert "2026-12" in december.stdout
+    assert "$10.00" in december.stdout
+    assert "$20.00" not in december.stdout
+    assert "$5.00" not in december.stdout
+
+    january = invoke("summary", "--month", "2027-01")
+    assert january.exit_code == 0
+    assert "2027-01" in january.stdout
+    assert "$20.00" in january.stdout
+    assert "$10.00" not in january.stdout
+    assert "$5.00" not in january.stdout
+
+
 # ---------------------------------------------------------------------------
 # Decimal / no float drift
 # ---------------------------------------------------------------------------

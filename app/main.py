@@ -52,6 +52,22 @@ def _validate_month(month: str) -> str:
     return month
 
 
+def _month_bounds(month: str) -> tuple[str, str]:
+    """Return [start, end) ISO dates for a validated YYYY-MM month.
+
+    End is the first day of the next month (January 1 of the next year when
+    month is December), so the filter is a half-open range and does not
+    depend on a LIKE prefix.
+    """
+    year, mon = map(int, month.split("-"))
+    start = date(year, mon, 1)
+    if mon == 12:
+        end = date(year + 1, 1, 1)
+    else:
+        end = date(year, mon + 1, 1)
+    return start.isoformat(), end.isoformat()
+
+
 def _validate_limit(limit: int) -> int:
     # 0 is rejected: it would always print "No expenses found." and is not a
     # useful page size. Negatives are also rejected (SQLite treats LIMIT -1
@@ -162,20 +178,22 @@ def summary(
         month = _validate_month(month)
 
     with get_db() as conn:
+        start, end = _month_bounds(month)
         rows = conn.execute(
             """
             SELECT category, COUNT(*) as count, SUM(amount_cents) as total_cents
             FROM expenses
-            WHERE date LIKE ?
+            WHERE date >= ? AND date < ?
             GROUP BY category
             ORDER BY total_cents DESC
             """,
-            (f"{month}-%",),
+            (start, end),
         ).fetchall()
 
         grand_cents = conn.execute(
-            "SELECT COALESCE(SUM(amount_cents), 0) FROM expenses WHERE date LIKE ?",
-            (f"{month}-%",),
+            "SELECT COALESCE(SUM(amount_cents), 0) FROM expenses "
+            "WHERE date >= ? AND date < ?",
+            (start, end),
         ).fetchone()[0]
 
     if not rows:

@@ -6,7 +6,7 @@ Track daily spending, view summaries by category, and export your data — all f
 
 > **Upgrading? Back up your DB before upgrading.** This version stores amounts as integer cents and migrates an existing `expenses.db` in place on the first command you run. Copy `expenses.db` somewhere safe first.
 
-**Requires Python 3.11 or later.** CI runs on Python 3.11; the suite is also verified on 3.13.
+**Requires Python 3.11 or later.** CI runs on Python 3.11 and 3.13.
 
 ---
 
@@ -97,8 +97,7 @@ expense-tracker-cli/
 │   ├── __init__.py
 │   ├── main.py          # CLI commands (Typer)
 │   ├── database.py      # SQLite connection, schema, and migration
-│   ├── money.py         # Decimal parsing and cents conversion
-│   └── models.py
+│   └── money.py         # Decimal parsing and cents conversion
 ├── tests/
 │   ├── conftest.py      # Isolates tests from the real expenses.db
 │   └── test_cli.py
@@ -139,7 +138,7 @@ pytest -v
 
 The suite points `EXPENSE_TRACKER_DB` at a temporary file, so running pytest will not create, modify, or delete your real `expenses.db`. `pytest.ini` sets `pythonpath = .`, so the command works from the repo root without setting `PYTHONPATH`.
 
-GitHub Actions runs the suite on every push and pull request to `main` (Python 3.11).
+GitHub Actions runs the suite on every push and pull request to `main` (Python 3.11 and 3.13).
 
 ## License
 
