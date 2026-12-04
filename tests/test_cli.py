@@ -1,7 +1,6 @@
 import csv
 import hashlib
 import sqlite3
-from pathlib import Path
 
 from typer.testing import CliRunner
 
@@ -149,8 +148,46 @@ def test_export_empty_db(tmp_path):
 def test_categories():
     result = invoke("categories")
     assert result.exit_code == 0
+    assert "Allowed categories" in result.stdout
     assert "food" in result.stdout
     assert "transport" in result.stdout
+
+
+def test_add_accepts_known_categories_case_insensitive():
+    for raw in ("food", "FOOD", " Food ", "TRANSPORT"):
+        result = add("1.00", category=raw)
+        assert result.exit_code == 0, raw
+        assert "Added expense" in result.stdout
+
+    listed = invoke("list")
+    assert listed.exit_code == 0
+    assert "food" in listed.stdout
+    assert "transport" in listed.stdout
+
+
+def test_add_accepts_other_as_catch_all():
+    result = add("2.00", category="Other")
+    assert result.exit_code == 0
+    assert "other" in result.stdout
+
+
+def test_add_rejects_unknown_category():
+    result = add("3.00", category="travel")
+    assert result.exit_code == 1
+    assert "Unknown category" in result.stdout
+    assert "travel" in result.stdout
+    assert "food" in result.stdout
+    assert "other" in result.stdout
+
+    listed = invoke("list")
+    assert listed.exit_code == 0
+    assert "No expenses found." in listed.stdout
+
+
+def test_add_rejects_blank_category():
+    result = invoke("add", "3.00", "--category", "   ")
+    assert result.exit_code == 1
+    assert "Unknown category" in result.stdout
 
 
 # ---------------------------------------------------------------------------
