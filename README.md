@@ -6,7 +6,7 @@ Track daily spending, view summaries by category, and export your data — all f
 
 > **Upgrading? Back up your DB before upgrading.** This version stores amounts as integer cents and migrates an existing `expenses.db` in place on the first command you run. Copy `expenses.db` somewhere safe first.
 
-**Requires Python 3.11 or later.** CI runs on Python 3.11 and 3.13.
+**Requires Python 3.11 or later.** CI runs on Python 3.11, 3.12, and 3.13.
 
 ---
 
@@ -142,7 +142,7 @@ pytest -v
 
 The suite points `EXPENSE_TRACKER_DB` at a temporary file, so running pytest will not create, modify, or delete your real `expenses.db`. `pyproject.toml` sets `pythonpath = .`, so the command works from the repo root without setting `PYTHONPATH`. After `pip install -e .`, the `expense-tracker` console script is available.
 
-GitHub Actions runs ruff and the suite on every push and pull request to `main` (Python 3.11 and 3.13).
+GitHub Actions runs ruff and the suite on every push and pull request to `main` (Python 3.11, 3.12, and 3.13).
 
 ## License
 
